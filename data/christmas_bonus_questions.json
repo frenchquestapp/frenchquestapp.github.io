@@ -1,0 +1,29 @@
+[
+  {
+    "id": "CHB001",
+    "mission": "christmas_challenge",
+    "review_category": "CH-R1",
+    "question": "Development fixture: Which phrase is an appropriate Christmas greeting?",
+    "options": ["Joyeux Noël !", "Bonne route !", "Bon appétit !", "À lundi !"],
+    "answer": "A",
+    "status": "fixture"
+  },
+  {
+    "id": "CHB002",
+    "mission": "christmas_challenge",
+    "review_category": "CH-R2",
+    "question": "Development fixture: « Le marché est fermé à cause de la neige. » Why is the market closed?",
+    "options": ["Because it is snowing.", "Because it is too late.", "Because it is Christmas Day.", "Because the market moved."],
+    "answer": "A",
+    "status": "fixture"
+  },
+  {
+    "id": "CHB003",
+    "mission": "christmas_challenge",
+    "review_category": "CH-R3",
+    "question": "Development fixture: Your host says « Apportez un dessert. » What should you bring?",
+    "options": ["A dessert", "A winter coat", "A store receipt", "A train ticket"],
+    "answer": "A",
+    "status": "fixture"
+  }
+]

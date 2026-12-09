@@ -10,6 +10,7 @@
     "vocabulary": "Joyeux Noël = 聖誕快樂；Noël = 聖誕節",
     "pattern": "Joyeux / Joyeuse + fête = 節日快樂",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R1",
     "skill": "vocabulary",
     "difficulty": "A1",
     "status": "fixture"
@@ -25,6 +26,7 @@
     "vocabulary": "un cadeau = 禮物；offrir = 贈送",
     "pattern": "offrir un cadeau à + 人 = 送禮物給……",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R1",
     "skill": "vocabulary",
     "difficulty": "A1",
     "status": "fixture"
@@ -40,6 +42,7 @@
     "vocabulary": "fermé = 關閉；le 25 décembre = 12 月 25 日",
     "pattern": "fermé le + 日期 = 在……關閉",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R1",
     "skill": "reading",
     "difficulty": "A1",
     "status": "fixture"
@@ -55,6 +58,7 @@
     "vocabulary": "être libre = 有空；ce week-end = 這週末",
     "pattern": "Est-ce que tu es libre + 時間 ? = 你……有空嗎？",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R2",
     "skill": "expression",
     "difficulty": "A1+",
     "status": "fixture"
@@ -70,6 +74,7 @@
     "vocabulary": "marché = 市集；ouvrir = 開門",
     "pattern": "ouvrir à + 時間 = 在……開門",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R2",
     "skill": "reading",
     "difficulty": "A1+",
     "status": "fixture"
@@ -85,6 +90,7 @@
     "vocabulary": "neiger = 下雪；un manteau = 外套",
     "pattern": "Il neige. = 正在下雪。",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R2",
     "skill": "situation",
     "difficulty": "A1+",
     "status": "fixture"
@@ -100,6 +106,7 @@
     "vocabulary": "avec plaisir = 很樂意；inviter = 邀請",
     "pattern": "Avec plaisir ! = 很樂意！",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R2",
     "skill": "expression",
     "difficulty": "A2",
     "status": "fixture"
@@ -115,6 +122,7 @@
     "vocabulary": "apporter = 帶來；un dessert = 甜點",
     "pattern": "Apportez + 名詞. = 請帶……來。",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R3",
     "skill": "reading",
     "difficulty": "A2",
     "status": "fixture"
@@ -130,6 +138,7 @@
     "vocabulary": "à bientôt = 再見／很快見；bientôt = 很快",
     "pattern": "À bientôt ! = 很快再見！",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R3",
     "skill": "vocabulary",
     "difficulty": "A2",
     "status": "fixture"
@@ -145,6 +154,7 @@
     "vocabulary": "Bonnes fêtes = 佳節愉快；les fêtes = 節慶",
     "pattern": "Bonnes fêtes ! = 佳節愉快！",
     "tef_tip": "Development fixture only. Final content will be supplied by Jade.",
+    "review_category": "CH-R3",
     "skill": "expression",
     "difficulty": "A2",
     "status": "fixture"

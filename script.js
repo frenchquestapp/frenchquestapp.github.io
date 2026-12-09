@@ -57,7 +57,16 @@ const missionConfigs = {
       intro: "你剛完成了一次加拿大聖誕生活情境的 TEF-style 法文練習。",
       nextStep: "祝你佳節愉快。完成待加強題目的複習，讓這些實用法文陪你度過加拿大的冬日。"
     },
-    showLegacyCompletionCtas: false
+    showLegacyCompletionCtas: false,
+    miniReview: {
+      defaultQuestionId: "CH001",
+      bonusDataPath: "./data/christmas_bonus_questions.json",
+      bonusByCategory: {
+        "CH-R1": "CHB001",
+        "CH-R2": "CHB002",
+        "CH-R3": "CHB003"
+      }
+    }
   }
 };
 
@@ -141,6 +150,7 @@ const state = {
   errorMessage: "",
   questionStartTime: null,
   missionStartTime: null,
+  miniReview: null,
   progress: loadProgress()
 };
 
@@ -662,6 +672,10 @@ function render() {
   if (state.screen === "question") renderQuestion();
   if (state.screen === "feedback") renderFeedback();
   if (state.screen === "complete") renderComplete();
+  if (state.screen === "mini-review") renderChristmasMiniReview();
+  if (state.screen === "bonus-question") renderChristmasBonusQuestion();
+  if (state.screen === "bonus-feedback") renderChristmasBonusFeedback();
+  if (state.screen === "mini-review-complete") renderChristmasMiniReviewComplete();
   if (state.screen === "vocabulary") renderMyVocabulary();
 }
 
@@ -1503,6 +1517,201 @@ function nextQuestion() {
   render();
 }
 
+function getChristmasMiniReviewSelection() {
+  const miniReviewConfig = missionConfig.miniReview;
+  if (!miniReviewConfig) return null;
+
+  const answer = state.answers.find((item) => !item.isCorrect)
+    || state.answers.find((item) => item.guessed)
+    || null;
+  const questionId = answer?.questionId || miniReviewConfig.defaultQuestionId;
+  const question = questions.find((item) => item.id === questionId);
+  if (!question) return null;
+
+  const category = question.review_category;
+  const bonusId = miniReviewConfig.bonusByCategory?.[category];
+  if (!category || !bonusId) return null;
+
+  return { question, category, bonusId, reason: answer ? (answer.isCorrect ? "guessed" : "wrong") : "default" };
+}
+
+async function startChristmasMiniReview() {
+  const selection = getChristmasMiniReviewSelection();
+  if (!selection) return;
+
+  const bonusDataPath = runtimeConfig.bonusDataPaths?.[missionId]
+    || missionConfig.miniReview?.bonusDataPath;
+
+  try {
+    const response = await fetch(bonusDataPath);
+    if (!response.ok) throw new Error("Bonus question request failed.");
+    const bonusQuestions = await response.json();
+    const bonusQuestion = bonusQuestions.find((item) => item.id === selection.bonusId);
+    if (!bonusQuestion || bonusQuestion.review_category !== selection.category) {
+      throw new Error("Bonus question mapping is invalid.");
+    }
+
+    state.miniReview = { ...selection, bonusQuestion, selectedAnswer: null, isCorrect: null };
+    trackAnalyticsEvent("mini_review_opened", {
+      attemptId: state.progress.lastMissionAttempt?.attemptId || "",
+      missionId,
+      questionId: selection.question.id,
+      missionMode: `christmas_mini_review:${selection.category}`
+    });
+    state.screen = "mini-review";
+    render();
+  } catch (error) {
+    console.error("Christmas mini review loading failed:", error);
+  }
+}
+
+function renderChristmasMiniReview() {
+  const selection = state.miniReview;
+  if (!selection) {
+    state.screen = "complete";
+    render();
+    return;
+  }
+
+  const vocabulary = parseVocabularyItems(selection.question).slice(0, 2);
+  app.innerHTML = `
+    <section class="panel mission-card mini-review-card">
+      <p class="eyebrow">Christmas Mini Review</p>
+      <h2>先複習這個重點</h2>
+      <p class="next-step">${selection.reason === "wrong" ? "這題剛才答錯了，先把關鍵概念再看一次。" : selection.reason === "guessed" ? "你剛才標記為不確定，先快速確認這個概念。" : "先用一個核心概念暖身，再進入 Bonus Question。"}</p>
+      <p class="question-text">${escapeHtml(selection.question.question)}</p>
+      <div class="learning-notes">
+        <div class="note">
+          <span>Vocabulary</span>
+          <div class="note-content">${vocabulary.map((item) => `<p><strong>${escapeHtml(item.french)}</strong> ${escapeHtml(item.meaning)}</p>`).join("")}</div>
+        </div>
+        <div class="note">
+          <span>Pattern</span>
+          <div class="note-content">${escapeHtml(selection.question.pattern || "")}</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary-btn" id="startChristmasBonus" type="button">開始 Bonus Question</button>
+        <button class="secondary-btn" id="returnFromMiniReview" type="button">回到完成頁</button>
+      </div>
+    </section>
+  `;
+
+  document.getElementById("startChristmasBonus").addEventListener("click", () => {
+    state.screen = "bonus-question";
+    render();
+  });
+  document.getElementById("returnFromMiniReview").addEventListener("click", () => {
+    state.screen = "complete";
+    render();
+  });
+}
+
+function renderChristmasBonusQuestion() {
+  const selection = state.miniReview;
+  if (!selection) return renderChristmasMiniReview();
+  const question = selection.bonusQuestion;
+
+  app.innerHTML = `
+    <section class="panel mission-card mini-review-card">
+      <div class="mission-head">
+        <div>
+          <p class="eyebrow">Christmas Bonus Question</p>
+          <h2>Bonus Challenge</h2>
+        </div>
+        <span class="pill">${selection.category}</span>
+      </div>
+      <p class="question-text">${escapeHtml(question.question)}</p>
+      <div class="options bonus-options">
+        ${question.options.map((option, index) => `
+          <button class="option ${selection.selectedAnswer === index ? "selected" : ""}" data-bonus-option="${index}" type="button">${escapeHtml(option)}</button>
+        `).join("")}
+      </div>
+      <div class="actions">
+        <button class="secondary-btn" id="backToChristmasMiniReview" type="button">回到 Mini Review</button>
+        <button class="primary-btn" id="submitChristmasBonus" ${selection.selectedAnswer === null ? "disabled" : ""} type="button">Submit</button>
+      </div>
+    </section>
+  `;
+
+  document.querySelectorAll("[data-bonus-option]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.miniReview.selectedAnswer = Number(button.dataset.bonusOption);
+      renderChristmasBonusQuestion();
+    });
+  });
+  document.getElementById("backToChristmasMiniReview").addEventListener("click", () => {
+    state.screen = "mini-review";
+    render();
+  });
+  document.getElementById("submitChristmasBonus").addEventListener("click", submitChristmasBonus);
+}
+
+function submitChristmasBonus() {
+  const selection = state.miniReview;
+  if (!selection || selection.selectedAnswer === null) return;
+
+  const correctIndex = getCorrectIndex(selection.bonusQuestion);
+  selection.isCorrect = selection.selectedAnswer === correctIndex;
+  trackAnalyticsEvent("second_chance_answered", {
+    attemptId: state.progress.lastMissionAttempt?.attemptId || "",
+    missionId,
+    questionId: selection.bonusQuestion.id,
+    missionMode: `christmas_mini_review:${selection.category}`,
+    score: selection.isCorrect ? 1 : 0,
+    totalQuestions: 1
+  });
+  state.screen = "bonus-feedback";
+  render();
+}
+
+function renderChristmasBonusFeedback() {
+  const selection = state.miniReview;
+  if (!selection) return renderChristmasMiniReview();
+  const question = selection.bonusQuestion;
+  const correctIndex = getCorrectIndex(question);
+
+  app.innerHTML = `
+    <section class="panel mission-card mini-review-card">
+      <p class="eyebrow">Christmas Bonus Question</p>
+      <h2>${selection.isCorrect ? "Correct" : "Almost there"}</h2>
+      <p class="question-text">${escapeHtml(question.question)}</p>
+      <div class="feedback-result ${selection.isCorrect ? "correct" : "incorrect"}">${selection.isCorrect ? "答對了！" : "再確認一次關鍵概念。"}</div>
+      ${selection.isCorrect ? "" : `<p><strong>Correct answer:</strong> ${escapeHtml(question.options[correctIndex])}</p>`}
+      <div class="options" aria-label="Answered bonus options">
+        ${question.options.map((option, index) => `<button class="option ${index === correctIndex ? "correct" : index === selection.selectedAnswer ? "wrong" : ""}" type="button" disabled>${escapeHtml(option)}</button>`).join("")}
+      </div>
+      <div class="actions">
+        <button class="primary-btn" id="completeChristmasMiniReview" type="button">繼續</button>
+      </div>
+    </section>
+  `;
+
+  document.getElementById("completeChristmasMiniReview").addEventListener("click", () => {
+    state.screen = "mini-review-complete";
+    render();
+  });
+}
+
+function renderChristmasMiniReviewComplete() {
+  app.innerHTML = `
+    <section class="panel complete-card mini-review-card">
+      <p class="eyebrow">Christmas Mini Review 完成</p>
+      <h2>Joyeuses Fêtes !</h2>
+      <p>謝謝你完成聖誕加碼挑戰。祝你在加拿大的冬日裡，持續累積實用法文信心。</p>
+      <div class="actions">
+        <button class="primary-btn" id="backToChristmasComplete" type="button">回到挑戰完成頁</button>
+        <button class="secondary-btn" id="backToJourneyAfterChristmas" type="button">回到加拿大任務地圖</button>
+      </div>
+    </section>
+  `;
+  document.getElementById("backToChristmasComplete").addEventListener("click", () => {
+    state.screen = "complete";
+    render();
+  });
+  document.getElementById("backToJourneyAfterChristmas").addEventListener("click", returnToJourneyMap);
+}
+
 function finishMission() {
   const activeQuestions = getActiveQuestions();
   const score = getScore();
@@ -1610,6 +1819,7 @@ function renderComplete() {
     : "下一步：複習答錯與不確定的題目，強化你的 TEF 情境理解。";
   const showCompletionCtas = !isReviewEnvironment && missionId !== "banking" && missionConfig.showLegacyCompletionCtas !== false;
   const showNextMissionCta = !isReviewEnvironment && canStartNextMission;
+  const canStartChristmasMiniReview = !state.reviewMode && missionId === "christmas_challenge" && Boolean(missionConfig.miniReview);
 
   app.innerHTML = `
     <section class="panel complete-card">
@@ -1655,6 +1865,15 @@ function renderComplete() {
 
       <p class="next-step">${nextStepText}</p>
 
+      ${canStartChristmasMiniReview ? `
+        <div class="panel mini-review-card">
+          <p class="eyebrow">Optional Christmas Mini Review</p>
+          <h3>再練一個重點，完成聖誕加碼挑戰</h3>
+          <p>從這次作答中挑選一個最值得複習的概念，接著完成一題相關 Bonus Question。</p>
+          <button class="route-go" id="openChristmasMiniReview" type="button">開始 Mini Review</button>
+        </div>
+      ` : ""}
+
       ${showCompletionCtas ? `
         <div class="panel info-panel early-access-card">
           <p class="eyebrow">搶先體驗</p>
@@ -1680,6 +1899,9 @@ function renderComplete() {
 
   const completeReviewButton = document.getElementById("completeReviewMission");
   if (completeReviewButton) completeReviewButton.addEventListener("click", startReviewMode);
+
+  const christmasMiniReviewButton = document.getElementById("openChristmasMiniReview");
+  if (christmasMiniReviewButton) christmasMiniReviewButton.addEventListener("click", startChristmasMiniReview);
 
   const completeNextMissionButton = document.getElementById("completeNextMission");
   if (completeNextMissionButton) completeNextMissionButton.addEventListener("click", () => startOrOpenMission(nextMissionId, { randomizeQuestions: false, randomizeOptions: false, reviewMode: false }));
