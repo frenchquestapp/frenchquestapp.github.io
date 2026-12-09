@@ -250,6 +250,33 @@ h1 {
   background: #f0fbfa;
 }
 
+.christmas-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-color: rgba(160, 39, 56, 0.26);
+  background: linear-gradient(120deg, #fff8ed, #f3fbf7);
+}
+
+.christmas-banner p:last-child {
+  margin: 0;
+  color: #8b2434;
+  font-weight: 800;
+}
+
+.christmas-route-stop {
+  border-color: rgba(160, 39, 56, 0.32);
+  background: linear-gradient(120deg, #fff8ed, #f3fbf7);
+}
+
+.christmas-route-icon {
+  background: #8b2434;
+  color: #fff;
+  font-size: 1.2rem;
+}
+
 .route-icon {
   width: 42px;
   height: 42px;

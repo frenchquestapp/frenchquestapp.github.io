@@ -40,6 +40,24 @@ const missionConfigs = {
     nextMissionId: null,
     nextMissionLabel: "更多情境任務即將推出。",
     retakeRandomization: "section"
+  },
+  christmas_challenge: {
+    id: "christmas_challenge",
+    title: "Christmas in Canada｜加拿大聖誕生活 🎄",
+    dataPath: "./data/christmas_challenge.json",
+    sequenceLabel: "Christmas Special",
+    scenarioZh: "聖誕生活",
+    nextMissionId: null,
+    nextMissionLabel: "更多情境任務即將推出。",
+    retakeRandomization: "section",
+    seasonal: true,
+    completionCopy: {
+      eyebrow: "Christmas Challenge 完成",
+      title: "Joyeuses Fêtes !",
+      intro: "你剛完成了一次加拿大聖誕生活情境的 TEF-style 法文練習。",
+      nextStep: "祝你佳節愉快。完成待加強題目的複習，讓這些實用法文陪你度過加拿大的冬日。"
+    },
+    showLegacyCompletionCtas: false
   }
 };
 
@@ -604,7 +622,8 @@ function getValidAttempt(attempt) {
 
 async function loadMissionData() {
   try {
-    const response = await fetch(missionConfig.dataPath);
+    const missionDataPath = runtimeConfig.missionDataPaths?.[missionId] || missionConfig.dataPath;
+    const response = await fetch(missionDataPath);
     if (!response.ok) throw new Error("Mission data request failed.");
 
     const data = await response.json();
@@ -854,7 +873,7 @@ function getMissionCardProgress(targetMissionId) {
 }
 
 function getMissionCardCta(targetMissionId) {
-  if (!isMissionPublic(targetMissionId)) return null;
+  if (!isMissionVisibleOnHome(targetMissionId)) return null;
 
   const progress = getMissionCardProgress(targetMissionId);
   if (isValidMissionActiveSession(progress.activeSession, targetMissionId)) return "Continue";
@@ -949,10 +968,12 @@ function renderHome() {
   const isGroceryPlayable = isMissionPublic("grocery_store");
   const isBankingVisible = isMissionVisibleOnHome("banking");
   const isRentingPlayable = isMissionPublic("renting_apartment");
+  const isChristmasVisible = isMissionVisibleOnHome("christmas_challenge");
   const coffeeCardCta = getMissionCardCta("coffee_shop");
   const groceryCardCta = getMissionCardCta("grocery_store");
   const bankingCardCta = getMissionCardCta("banking");
   const rentingCardCta = getMissionCardCta("renting_apartment");
+  const christmasCardCta = getMissionCardCta("christmas_challenge");
   const currentMissionLabel = missionConfig.title;
 
   app.innerHTML = `
@@ -973,6 +994,13 @@ function renderHome() {
         <button class="secondary-btn" data-action="waitlist">接收新任務通知</button>
       </div>
     </section>
+
+    ${isChristmasVisible ? `
+      <section class="panel christmas-banner" aria-label="Christmas Special Edition">
+        <p class="eyebrow">Seasonal Special</p>
+        <p>Christmas in Canada｜加拿大聖誕生活 🎄</p>
+      </section>
+    ` : ""}
 
     <section class="screen home-grid">
       <div class="panel journey">
@@ -1039,6 +1067,17 @@ function renderHome() {
               ? `<button class="route-go" data-mission-launch="renting_apartment" data-mission-action="${rentingCardCta.toLowerCase()}" type="button">${rentingCardCta}</button>`
               : `<span class="route-state">Coming Soon</span>`}
           </div>
+          ${isChristmasVisible ? `
+            <div class="route-arrow" aria-hidden="true">|</div>
+            <div class="route-stop ready christmas-route-stop">
+              <div class="route-icon christmas-route-icon" aria-hidden="true">🎄</div>
+              <div>
+                <p class="route-name">Christmas in Canada｜加拿大聖誕生活</p>
+                <p class="route-preview">Practice practical French for a Canadian Christmas season.</p>
+              </div>
+              <button class="route-go" data-mission-launch="christmas_challenge" data-mission-action="${christmasCardCta.toLowerCase()}" type="button">${christmasCardCta}</button>
+            </div>
+          ` : ""}
         </div>
 
         ${reviewCount ? `<div class="mission-secondary-actions">
@@ -1560,17 +1599,23 @@ function renderComplete() {
   const reviewCount = getReviewQuestions().length;
   const nextMissionId = missionConfig.nextMissionId;
   const canStartNextMission = Boolean(nextMissionId && missionConfigs[nextMissionId] && isMissionVisibleOnHome(nextMissionId));
+  const completionCopy = missionConfig.completionCopy || {};
+  const completionEyebrow = state.reviewMode ? "複習完成" : (completionCopy.eyebrow || "任務完成");
+  const completionTitle = state.reviewMode ? "複習完成" : (completionCopy.title || "任務完成");
+  const completionIntro = state.reviewMode
+    ? `你剛完成了一次加拿大${missionConfig.scenarioZh}情境的 TEF-style 法文練習。`
+    : (completionCopy.intro || `你剛完成了一次加拿大${missionConfig.scenarioZh}情境的 TEF-style 法文練習。`);
   const nextStepText = reviewCount === 0
-    ? `太好了！這次任務的待加強題目都已經複習完成。下一個任務：${missionConfig.nextMissionLabel}`
+    ? (completionCopy.nextStep || `太好了！這次任務的待加強題目都已經複習完成。下一個任務：${missionConfig.nextMissionLabel}`)
     : "下一步：複習答錯與不確定的題目，強化你的 TEF 情境理解。";
-  const showCompletionCtas = !isReviewEnvironment && missionId !== "banking";
+  const showCompletionCtas = !isReviewEnvironment && missionId !== "banking" && missionConfig.showLegacyCompletionCtas !== false;
   const showNextMissionCta = !isReviewEnvironment && canStartNextMission;
 
   app.innerHTML = `
     <section class="panel complete-card">
-      <p class="eyebrow">${state.reviewMode ? "複習完成" : "任務完成"}</p>
-      <h2>${state.reviewMode ? "複習完成" : "任務完成"}</h2>
-      <p>你剛完成了一次加拿大${missionConfig.scenarioZh}情境的 TEF-style 法文練習。</p>
+      <p class="eyebrow">${completionEyebrow}</p>
+      <h2>${completionTitle}</h2>
+      <p>${completionIntro}</p>
 
       <div class="score-row">
         <div class="stat-card">
