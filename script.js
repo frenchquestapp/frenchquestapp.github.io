@@ -965,11 +965,15 @@ function startOrOpenMission(targetMissionId, options = {}) {
 function renderStagingNotice() {
   if (!isReviewEnvironment) return "";
 
+  const reviewDescription = missionId === "christmas_challenge"
+    ? "這是 Christmas Challenge 的隔離 review build。題目與 Bonus Question 均為暫時 development fixtures，analytics 已停用。"
+    : "這是 Coffee Shop 與 Grocery Store 的整合測試站，與 production 分離，不會送出正式 analytics。";
+
   return `
     <section class="panel info-panel">
       <p class="eyebrow">Review Staging</p>
       <h2>Integrated mission review site.</h2>
-      <p>這是 Coffee Shop 與 Grocery Store 的整合測試站，與 production 分離，不會送出正式 analytics。</p>
+      <p>${reviewDescription}</p>
     </section>
   `;
 }
@@ -1088,6 +1092,7 @@ function renderHome() {
               <div>
                 <p class="route-name">Christmas in Canada｜加拿大聖誕生活</p>
                 <p class="route-preview">Practice practical French for a Canadian Christmas season.</p>
+                <p class="route-preview">Development fixtures · final content pending Jade review.</p>
               </div>
               <button class="route-go" data-mission-launch="christmas_challenge" data-mission-action="${christmasCardCta.toLowerCase()}" type="button">${christmasCardCta}</button>
             </div>
