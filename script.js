@@ -53,8 +53,8 @@ const missionConfigs = {
     seasonal: true,
     completionCopy: {
       eyebrow: "Christmas Challenge 完成",
-      title: "Joyeuses Fêtes !",
-      intro: "你剛完成了一次加拿大聖誕生活情境的 TEF-style 法文練習。",
+      title: "Joyeux Noël !",
+      intro: "恭喜你完成聖誕挑戰！<br>今天又多學會了一點法文。",
       nextStep: "祝你佳節愉快。完成待加強題目的複習，讓這些實用法文陪你度過加拿大的冬日。"
     },
     showLegacyCompletionCtas: false,
@@ -1831,8 +1831,8 @@ function renderComplete() {
     <section class="panel complete-card ${missionConfig.seasonal ? "christmas-complete-card" : ""}">
       <p class="eyebrow">${completionEyebrow}</p>
       <h2>${missionConfig.seasonal ? `<span class="festive-title-mark" aria-hidden="true">🎄</span> ${completionTitle}` : completionTitle}</h2>
-      <p>${completionIntro}</p>
-      ${missionConfig.seasonal ? `<p class="festive-signoff" aria-label="Festive greeting"><span aria-hidden="true">🦌</span> A small holiday gift from French Quest</p>` : ""}
+      ${missionConfig.seasonal ? `<div class="christmas-gift-visual" aria-hidden="true"><span>🎄</span><span>🎁</span></div><p class="festive-signoff">A little Christmas gift from French Quest</p>` : ""}
+      <p class="completion-intro">${completionIntro}</p>
 
       <div class="score-row">
         <div class="stat-card">
@@ -1874,10 +1874,10 @@ function renderComplete() {
 
       ${canStartChristmasMiniReview ? `
         <div class="panel mini-review-card">
-          <p class="eyebrow">Optional Christmas Mini Review</p>
-          <h3>再練一個重點，完成聖誕加碼挑戰</h3>
-          <p>從這次作答中挑選一個最值得複習的概念，接著完成一題相關 Bonus Question。</p>
-          <button class="route-go" id="openChristmasMiniReview" type="button">開始 Mini Review</button>
+          <h3>🎁 聖誕加碼練習</h3>
+          <p>根據你的答題結果，我們為你準備了一份小複習。</p>
+          <p class="mini-review-meta">約 2–3 分鐘 · 免費</p>
+          <button class="route-go" id="openChristmasMiniReview" type="button">開始我的聖誕複習</button>
         </div>
       ` : ""}
 
