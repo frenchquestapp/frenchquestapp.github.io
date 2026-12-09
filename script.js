@@ -91,6 +91,7 @@ const rememberedEarlyAccessMissionIds = getRememberedEarlyAccessMissionIds();
 const requestedMissionIsAccessible = missionConfigs[requestedMissionId] && directlyAccessibleMissionIds.includes(requestedMissionId);
 const missionId = requestedMissionIsAccessible ? requestedMissionId : "coffee_shop";
 const missionConfig = missionConfigs[missionId];
+if (missionConfig.seasonal) document.body.classList.add("christmas-experience");
 const progressStoragePrefix = runtimeConfig.progressStoragePrefix || "";
 const baseStorageKey = missionId === "coffee_shop"
   ? "frenchQuestProgressV03"
@@ -1310,11 +1311,11 @@ function renderQuestion() {
   const progress = (state.currentQuestion / activeQuestions.length) * 100;
 
   app.innerHTML = `
-    <section class="panel mission-card">
+    <section class="panel mission-card ${missionConfig.seasonal ? "christmas-mission-card" : ""}">
       <div class="mission-head">
         <div>
           <p class="eyebrow">${state.reviewMode ? "Review Mode" : missionConfig.sequenceLabel}</p>
-          <h2>${missionConfig.title}</h2>
+          <h2>${missionConfig.seasonal ? `<span class="festive-title-mark" aria-hidden="true">🎄</span> ${missionConfig.title}` : missionConfig.title}</h2>
         </div>
         <span class="pill">XP ${state.xp}</span>
       </div>
@@ -1827,10 +1828,11 @@ function renderComplete() {
   const canStartChristmasMiniReview = !state.reviewMode && missionId === "christmas_challenge" && Boolean(missionConfig.miniReview);
 
   app.innerHTML = `
-    <section class="panel complete-card">
+    <section class="panel complete-card ${missionConfig.seasonal ? "christmas-complete-card" : ""}">
       <p class="eyebrow">${completionEyebrow}</p>
-      <h2>${completionTitle}</h2>
+      <h2>${missionConfig.seasonal ? `<span class="festive-title-mark" aria-hidden="true">🎄</span> ${completionTitle}` : completionTitle}</h2>
       <p>${completionIntro}</p>
+      ${missionConfig.seasonal ? `<p class="festive-signoff" aria-label="Festive greeting"><span aria-hidden="true">🦌</span> A small holiday gift from French Quest</p>` : ""}
 
       <div class="score-row">
         <div class="stat-card">
