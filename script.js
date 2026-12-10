@@ -65,7 +65,12 @@ const missionConfigs = {
         "CH-R1": "CHB001",
         "CH-R2": "CHB002",
         "CH-R3": "CHB003"
-      }
+      },
+      categories: [
+        { id: "CH-R1", name: "價格、數量與購物資訊", focus: "Prices, quantities and shopping information", questionIds: ["CH001", "CH002"], bonusId: "CHB001" },
+        { id: "CH-R2", name: "日期、時間與活動資訊", focus: "Dates, times and event information", questionIds: ["CH003", "CH004", "CH005", "CH006"], bonusId: "CHB002" },
+        { id: "CH-R3", name: "規則、條件與實務安排", focus: "Rules, conditions and practical arrangements", questionIds: ["CH007", "CH008", "CH009", "CH010"], bonusId: "CHB003" }
+      ]
     }
   }
 };
@@ -152,6 +157,7 @@ const state = {
   questionStartTime: null,
   missionStartTime: null,
   miniReview: null,
+  bonusReview: null,
   progress: loadProgress()
 };
 
@@ -673,6 +679,12 @@ function render() {
   if (state.screen === "question") renderQuestion();
   if (state.screen === "feedback") renderFeedback();
   if (state.screen === "complete") renderComplete();
+  if (state.screen === "bonus-review-home") renderChristmasBonusReviewHome();
+  if (state.screen === "bonus-review-question") renderChristmasBonusReviewQuestion();
+  if (state.screen === "bonus-review-feedback") renderChristmasBonusReviewFeedback();
+  if (state.screen === "bonus-review-bonus-question") renderChristmasBonusReviewBonusQuestion();
+  if (state.screen === "bonus-review-bonus-feedback") renderChristmasBonusReviewBonusFeedback();
+  if (state.screen === "bonus-review-result") renderChristmasBonusReviewResult();
   if (state.screen === "mini-review") renderChristmasMiniReview();
   if (state.screen === "bonus-question") renderChristmasBonusQuestion();
   if (state.screen === "bonus-feedback") renderChristmasBonusFeedback();
@@ -967,7 +979,7 @@ function renderStagingNotice() {
   if (!isReviewEnvironment) return "";
 
   const reviewDescription = missionId === "christmas_challenge"
-    ? "這是 Christmas Challenge 的隔離 review build。題目與 Bonus Question 均為暫時 development fixtures，analytics 已停用。"
+    ? "這是 Christmas Challenge 的隔離 review build。最終內容與 Bonus Review 均在此驗收，analytics 已停用。"
     : "這是 Coffee Shop 與 Grocery Store 的整合測試站，與 production 分離，不會送出正式 analytics。";
 
   return `
@@ -1015,10 +1027,11 @@ function renderHome() {
     </section>
 
     ${isChristmasVisible ? `
-      <section class="panel christmas-banner" aria-label="Christmas Special Edition">
-        <p class="eyebrow">Seasonal Special</p>
-        <p>Christmas in Canada｜加拿大聖誕生活 🎄</p>
-      </section>
+      <button class="panel christmas-banner" data-mission-launch="christmas_challenge" data-mission-action="${christmasCardCta.toLowerCase()}" type="button" aria-label="Christmas in Canada — ${christmasCardCta}">
+        <span class="christmas-banner-tree" aria-hidden="true">🎄</span>
+        <span class="christmas-banner-copy"><span class="eyebrow">SEASONAL SPECIAL</span><strong>Christmas in Canada</strong><span>加拿大聖誕生活</span><small>A1–A2 · 10 題＋3 組加碼複習</small></span>
+        <span class="christmas-banner-cta">${christmasCardCta}</span>
+      </button>
     ` : ""}
 
     <section class="screen home-grid">
@@ -1093,7 +1106,6 @@ function renderHome() {
               <div>
                 <p class="route-name">Christmas in Canada｜加拿大聖誕生活</p>
                 <p class="route-preview">Practice practical French for a Canadian Christmas season.</p>
-                <p class="route-preview">Development fixtures · final content pending Jade review.</p>
               </div>
               <button class="route-go" data-mission-launch="christmas_challenge" data-mission-action="${christmasCardCta.toLowerCase()}" type="button">${christmasCardCta}</button>
             </div>
@@ -1420,7 +1432,7 @@ function renderFeedback() {
       </div>
 
       ${answer.isCorrect ? "" : `<p><strong>Correct answer:</strong> ${formatFrenchNumberSpacing(correctAnswer)}</p>`}
-      ${question.explanation ? `<p class="feedback-explanation">${formatFrenchNumberSpacing(escapeHtml(question.explanation))}</p>` : ""}
+      ${question.scenario ? `<div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>` : ""}
 
       <div class="options" aria-label="Answered options">
         ${question.options.map((option, index) => {
@@ -1720,6 +1732,312 @@ function renderChristmasMiniReviewComplete() {
   document.getElementById("backToJourneyAfterChristmas").addEventListener("click", returnToJourneyMap);
 }
 
+
+function getChristmasBonusReviewCategories() {
+  return missionConfig.miniReview?.categories || [];
+}
+
+function getChristmasCategoryPerformance(category) {
+  const answersById = new Map(state.answers.map((answer) => [answer.questionId, answer]));
+  const answers = category.questionIds.map((id) => answersById.get(id)).filter(Boolean);
+  const incorrect = answers.filter((answer) => !answer.isCorrect);
+  const guessed = answers.filter((answer) => answer.isCorrect && answer.guessed);
+  return {
+    total: category.questionIds.length,
+    correct: answers.filter((answer) => answer.isCorrect).length,
+    incorrect: incorrect.length,
+    guessed: guessed.length,
+    recommendation: incorrect.length ? "優先複習" : guessed.length ? "建議複習" : "延伸練習"
+  };
+}
+
+async function startChristmasBonusReview() {
+  const bonusDataPath = runtimeConfig.bonusDataPaths?.[missionId] || missionConfig.miniReview?.bonusDataPath;
+  try {
+    const response = await fetch(bonusDataPath);
+    if (!response.ok) throw new Error("Bonus question request failed.");
+    const bonusQuestions = await response.json();
+    const categories = getChristmasBonusReviewCategories();
+    const valid = categories.length === 3 && categories.every((category) => {
+      const bonus = bonusQuestions.find((item) => item.id === category.bonusId);
+      return bonus && bonus.review_category === category.id && category.questionIds.every((id) => questions.some((question) => question.id === id));
+    });
+    if (!valid) throw new Error("Christmas review mapping is invalid.");
+    state.bonusReview = { bonusQuestions, completedCategories: {}, active: null };
+    trackAnalyticsEvent("mini_review_opened", {
+      attemptId: state.progress.lastMissionAttempt?.attemptId || "",
+      missionId,
+      questionId: "christmas_bonus_review",
+      missionMode: "christmas_bonus_review:opened"
+    });
+    state.screen = "bonus-review-home";
+    render();
+  } catch (error) {
+    console.error("Christmas bonus review loading failed:", error);
+  }
+}
+
+function renderChristmasBonusReviewHome() {
+  const review = state.bonusReview;
+  if (!review) {
+    state.screen = "complete";
+    return render();
+  }
+  const cards = getChristmasBonusReviewCategories().map((category) => {
+    const performance = getChristmasCategoryPerformance(category);
+    const completed = review.completedCategories[category.id];
+    return `
+      <article class="bonus-category-card ${performance.incorrect ? "priority" : performance.guessed ? "suggested" : "extension"}">
+        <div class="bonus-category-head"><span class="pill">${category.id}</span>${completed ? '<span class="category-complete">已完成</span>' : ""}</div>
+        <h3>${category.name}</h3>
+        <p>${category.focus}</p>
+        <p class="bonus-category-meta">${category.questionIds.length} 題原題＋1 題加碼題</p>
+        <div class="bonus-category-stats"><span>原本答對 ${performance.correct}/${performance.total}</span><span>答錯 ${performance.incorrect}</span><span>猜測 ${performance.guessed}</span></div>
+        <p class="bonus-recommendation">${performance.recommendation}</p>
+        <button class="route-go" data-bonus-category="${category.id}" type="button">開始複習</button>
+      </article>
+    `;
+  }).join("");
+  app.innerHTML = `
+    <section class="panel mission-card mini-review-card bonus-review-hub">
+      <p class="eyebrow">Christmas Bonus Review</p>
+      <h2>🎁 聖誕加碼練習</h2>
+      <p class="next-step">根據你的答題結果，選擇你想加強的學習重點。</p>
+      <p class="bonus-review-philosophy">先做，找到不會的，再把它練會。</p>
+      <div class="bonus-category-grid">${cards}</div>
+      <div class="actions"><button class="secondary-btn" id="exitChristmasBonusReview" type="button">回到完成頁</button></div>
+    </section>
+  `;
+  document.querySelectorAll("[data-bonus-category]").forEach((button) => button.addEventListener("click", () => startChristmasCategoryReview(button.dataset.bonusCategory)));
+  document.getElementById("exitChristmasBonusReview").addEventListener("click", () => {
+    state.screen = "complete";
+    render();
+  });
+}
+
+
+
+function startChristmasCategoryReview(categoryId) {
+  const review = state.bonusReview;
+  const category = getChristmasBonusReviewCategories().find((item) => item.id === categoryId);
+  if (!review || !category) return;
+  const answersById = new Map(state.answers.map((answer) => [answer.questionId, answer]));
+  const orderedIds = [
+    ...category.questionIds.filter((id) => !answersById.get(id)?.isCorrect),
+    ...category.questionIds.filter((id) => answersById.get(id)?.isCorrect && answersById.get(id)?.guessed),
+    ...category.questionIds.filter((id) => answersById.get(id)?.isCorrect && !answersById.get(id)?.guessed)
+  ];
+  const sourceQuestions = orderedIds.map((id) => questions.find((question) => question.id === id)).filter(Boolean);
+  const bonusQuestion = review.bonusQuestions.find((question) => question.id === category.bonusId);
+  const performance = getChristmasCategoryPerformance(category);
+  review.active = {
+    category,
+    originalPerformance: performance,
+    questions: prepareQuestionsForSession(sourceQuestions, { randomizeOptions: true }),
+    bonusQuestion: prepareQuestionForSession(bonusQuestion, true),
+    currentQuestion: 0,
+    selectedAnswer: null,
+    guessedCurrent: false,
+    answers: [],
+    bonusSelectedAnswer: null,
+    bonusIsCorrect: null
+  };
+  trackAnalyticsEvent("mini_review_opened", {
+    attemptId: state.progress.lastMissionAttempt?.attemptId || "",
+    missionId,
+    questionId: category.id,
+    missionMode: `christmas_bonus_review:${category.id}:${performance.recommendation}`
+  });
+  state.screen = "bonus-review-question";
+  render();
+}
+
+function renderChristmasBonusReviewQuestion() {
+  const active = state.bonusReview?.active;
+  if (!active) return renderChristmasBonusReviewHome();
+  const question = active.questions[active.currentQuestion];
+  app.innerHTML = `
+    <section class="panel mission-card mini-review-card">
+      <div class="mission-head"><div><p class="eyebrow">Christmas Bonus Review · ${active.category.id}</p><h2>${active.category.name}</h2></div><span class="pill">Review ${active.currentQuestion + 1} / ${active.questions.length}</span></div>
+      <div class="meter"><div class="meter-fill" style="--value: ${(active.currentQuestion / active.questions.length) * 100}%"></div></div>
+      <div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>
+      <p class="question-text">${formatFrenchNumberSpacing(escapeHtml(question.question))}</p>
+      <div class="options">${question.options.map((option, index) => `<button class="option ${active.selectedAnswer === index ? "selected" : ""}" data-bonus-review-option="${index}" type="button">${formatFrenchNumberSpacing(escapeHtml(option))}</button>`).join("")}</div>
+      <div class="actions">
+        <button class="secondary-btn" id="exitCategoryReview" type="button">回到類別選擇</button>
+        <button class="secondary-btn" id="bonusReviewGuess" type="button">${active.guessedCurrent ? "Marked as guessed" : "I guessed this"}</button>
+        <button class="primary-btn" id="submitBonusReviewAnswer" ${active.selectedAnswer === null ? "disabled" : ""} type="button">Submit</button>
+      </div>
+    </section>
+  `;
+  document.querySelectorAll("[data-bonus-review-option]").forEach((button) => button.addEventListener("click", () => {
+    active.selectedAnswer = Number(button.dataset.bonusReviewOption);
+    render();
+  }));
+  document.getElementById("bonusReviewGuess").addEventListener("click", () => {
+    active.guessedCurrent = !active.guessedCurrent;
+    render();
+  });
+  document.getElementById("exitCategoryReview").addEventListener("click", () => {
+    state.screen = "bonus-review-home";
+    render();
+  });
+  document.getElementById("submitBonusReviewAnswer").addEventListener("click", submitChristmasBonusReviewAnswer);
+}
+
+function submitChristmasBonusReviewAnswer() {
+  const active = state.bonusReview?.active;
+  if (!active || active.selectedAnswer === null) return;
+  const question = active.questions[active.currentQuestion];
+  const isCorrect = active.selectedAnswer === getCorrectIndex(question);
+  active.answers.push({ questionId: question.id, skill: question.skill, isCorrect, guessed: active.guessedCurrent, selectedIndex: active.selectedAnswer, correctIndex: getCorrectIndex(question) });
+  trackAnalyticsEvent("question_answered", {
+    attemptId: state.progress.lastMissionAttempt?.attemptId || "",
+    missionId,
+    questionId: question.id,
+    questionPosition: active.currentQuestion + 1,
+    missionMode: `christmas_bonus_review:${active.category.id}:original${active.guessedCurrent ? ":guessed" : ""}`,
+    score: isCorrect ? 1 : 0,
+    totalQuestions: active.questions.length
+  });
+  state.screen = "bonus-review-feedback";
+  render();
+}
+
+function renderChristmasBonusReviewFeedback() {
+  const active = state.bonusReview?.active;
+  if (!active) return renderChristmasBonusReviewHome();
+  const question = active.questions[active.currentQuestion];
+  const answer = active.answers[active.answers.length - 1];
+  const correctIndex = getCorrectIndex(question);
+  app.innerHTML = `
+    <section class="panel mission-card mini-review-card">
+      <p class="eyebrow">Christmas Bonus Review · ${active.category.id}</p>
+      <h2>${answer.isCorrect ? "Correct" : "Incorrect"}</h2>
+      <div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>
+      <div class="review-line"><p><strong>Question:</strong> ${formatFrenchNumberSpacing(escapeHtml(question.question))}</p><p><strong>Your answer:</strong> ${formatFrenchNumberSpacing(escapeHtml(question.options[answer.selectedIndex]))}</p>${answer.guessed ? "<p><strong>Marked:</strong> Guessed / Not sure</p>" : ""}</div>
+      ${answer.isCorrect ? "" : `<p><strong>Correct answer:</strong> ${formatFrenchNumberSpacing(escapeHtml(question.options[correctIndex]))}</p>`}
+      <div class="options">${question.options.map((option, index) => `<button class="option ${index === correctIndex ? "correct" : index === answer.selectedIndex ? "wrong" : ""}" type="button" disabled>${formatFrenchNumberSpacing(escapeHtml(option))}</button>`).join("")}</div>
+      <div class="learning-notes"><div class="note"><span>Vocabulary</span>${renderVocabularyItems(question)}</div><div class="note"><span>Pattern</span><div class="note-content">${escapeHtml(question.pattern || "")}</div></div><div class="note"><span>TEF Tip</span><div class="note-content">${escapeHtml(question.tef_tip || "")}</div></div></div>
+      <div class="actions"><button class="primary-btn" id="nextBonusReviewQuestion" type="button">${active.currentQuestion + 1 === active.questions.length ? "進入加碼題" : "Next Question"}</button></div>
+    </section>
+  `;
+  attachVocabularyButtons(question);
+  document.getElementById("nextBonusReviewQuestion").addEventListener("click", () => {
+    if (active.currentQuestion + 1 >= active.questions.length) state.screen = "bonus-review-bonus-question";
+    else {
+      active.currentQuestion += 1;
+      active.selectedAnswer = null;
+      active.guessedCurrent = false;
+      state.screen = "bonus-review-question";
+    }
+    render();
+  });
+}
+
+
+
+function renderChristmasBonusReviewBonusQuestion() {
+  const active = state.bonusReview?.active;
+  if (!active) return renderChristmasBonusReviewHome();
+  const question = active.bonusQuestion;
+  app.innerHTML = `
+    <section class="panel mission-card mini-review-card">
+      <div class="mission-head"><div><p class="eyebrow">Christmas Bonus Review · ${active.category.id}</p><h2>加碼挑戰</h2></div><span class="pill">${question.id}</span></div>
+      <div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>
+      <p class="question-text">${formatFrenchNumberSpacing(escapeHtml(question.question))}</p>
+      <div class="options">${question.options.map((option, index) => `<button class="option ${active.bonusSelectedAnswer === index ? "selected" : ""}" data-category-bonus-option="${index}" type="button">${formatFrenchNumberSpacing(escapeHtml(option))}</button>`).join("")}</div>
+      <div class="actions"><button class="secondary-btn" id="backToCategoryQuestions" type="button">回到複習</button><button class="primary-btn" id="submitCategoryBonus" ${active.bonusSelectedAnswer === null ? "disabled" : ""} type="button">Submit</button></div>
+    </section>
+  `;
+  document.querySelectorAll("[data-category-bonus-option]").forEach((button) => button.addEventListener("click", () => {
+    active.bonusSelectedAnswer = Number(button.dataset.categoryBonusOption);
+    render();
+  }));
+  document.getElementById("backToCategoryQuestions").addEventListener("click", () => {
+    active.currentQuestion = active.questions.length - 1;
+    state.screen = "bonus-review-feedback";
+    render();
+  });
+  document.getElementById("submitCategoryBonus").addEventListener("click", submitChristmasCategoryBonus);
+}
+
+function submitChristmasCategoryBonus() {
+  const active = state.bonusReview?.active;
+  if (!active || active.bonusSelectedAnswer === null) return;
+  active.bonusIsCorrect = active.bonusSelectedAnswer === getCorrectIndex(active.bonusQuestion);
+  trackAnalyticsEvent("second_chance_answered", {
+    attemptId: state.progress.lastMissionAttempt?.attemptId || "",
+    missionId,
+    questionId: active.bonusQuestion.id,
+    questionPosition: active.questions.length + 1,
+    missionMode: `christmas_bonus_review:${active.category.id}:bonus`,
+    score: active.bonusIsCorrect ? 1 : 0,
+    totalQuestions: 1
+  });
+  state.screen = "bonus-review-bonus-feedback";
+  render();
+}
+
+function renderChristmasBonusReviewBonusFeedback() {
+  const active = state.bonusReview?.active;
+  if (!active) return renderChristmasBonusReviewHome();
+  const question = active.bonusQuestion;
+  const correctIndex = getCorrectIndex(question);
+  app.innerHTML = `
+    <section class="panel mission-card mini-review-card">
+      <p class="eyebrow">Christmas Bonus Review · ${active.category.id}</p>
+      <h2>${active.bonusIsCorrect ? "Correct" : "Almost there"}</h2>
+      <div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>
+      <p class="question-text">${formatFrenchNumberSpacing(escapeHtml(question.question))}</p>
+      <div class="feedback-result ${active.bonusIsCorrect ? "correct" : "incorrect"}">${active.bonusIsCorrect ? "答對了！" : "再確認一次關鍵概念。"}</div>
+      ${active.bonusIsCorrect ? "" : `<p><strong>Correct answer:</strong> ${formatFrenchNumberSpacing(escapeHtml(question.options[correctIndex]))}</p>`}
+      <div class="options">${question.options.map((option, index) => `<button class="option ${index === correctIndex ? "correct" : index === active.bonusSelectedAnswer ? "wrong" : ""}" type="button" disabled>${formatFrenchNumberSpacing(escapeHtml(option))}</button>`).join("")}</div>
+      <div class="learning-notes"><div class="note"><span>Key language</span><div class="note-content">${escapeHtml(question.tested_vocabulary_pattern || "")}</div></div></div>
+      <div class="actions"><button class="primary-btn" id="showBonusReviewResult" type="button">查看複習結果</button></div>
+    </section>
+  `;
+  document.getElementById("showBonusReviewResult").addEventListener("click", () => {
+    state.bonusReview.completedCategories[active.category.id] = {
+      reviewScore: active.answers.filter((answer) => answer.isCorrect).length,
+      total: active.questions.length,
+      bonusCorrect: active.bonusIsCorrect
+    };
+    state.screen = "bonus-review-result";
+    render();
+  });
+}
+
+function renderChristmasBonusReviewResult() {
+  const review = state.bonusReview;
+  const active = review?.active;
+  if (!review || !active) return renderChristmasBonusReviewHome();
+  const result = review.completedCategories[active.category.id];
+  app.innerHTML = `
+    <section class="panel complete-card mini-review-card">
+      <p class="eyebrow">Christmas Bonus Review</p>
+      <h2>${active.category.name}｜複習完成</h2>
+      <div class="score-row">
+        <div class="stat-card"><span class="stat-label">原本答題</span><strong>${active.originalPerformance.correct}/${active.originalPerformance.total}</strong></div>
+        <div class="stat-card"><span class="stat-label">重新練習</span><strong>${result.reviewScore}/${result.total}</strong></div>
+        <div class="stat-card"><span class="stat-label">加碼挑戰</span><strong>${result.bonusCorrect ? "答對" : "完成"}</strong></div>
+      </div>
+      <p class="next-step">完成這一組後，你可以選擇另一個學習重點，或回到聖誕挑戰完成頁。</p>
+      <div class="actions"><button class="primary-btn" id="backToBonusReviewCategories" type="button">選擇另一個學習重點</button><button class="secondary-btn" id="leaveChristmasBonusReview" type="button">回到完成頁</button></div>
+    </section>
+  `;
+  document.getElementById("backToBonusReviewCategories").addEventListener("click", () => {
+    review.active = null;
+    state.screen = "bonus-review-home";
+    render();
+  });
+  document.getElementById("leaveChristmasBonusReview").addEventListener("click", () => {
+    state.screen = "complete";
+    render();
+  });
+}
+
+
 function finishMission() {
   const activeQuestions = getActiveQuestions();
   const score = getScore();
@@ -1877,9 +2195,9 @@ function renderComplete() {
       ${canStartChristmasMiniReview ? `
         <div class="panel mini-review-card">
           <h3>🎁 聖誕加碼練習</h3>
-          <p>根據你的答題結果，我們為你準備了一份小複習。</p>
+          <p>根據你的答題結果，選擇你想加強的學習重點。</p>
           <p class="mini-review-meta">約 2–3 分鐘 · 免費</p>
-          <button class="route-go" id="openChristmasMiniReview" type="button">開始我的聖誕複習</button>
+          <button class="route-go" id="openChristmasMiniReview" type="button">開始聖誕加碼練習</button>
         </div>
       ` : ""}
 
@@ -1910,7 +2228,7 @@ function renderComplete() {
   if (completeReviewButton) completeReviewButton.addEventListener("click", startReviewMode);
 
   const christmasMiniReviewButton = document.getElementById("openChristmasMiniReview");
-  if (christmasMiniReviewButton) christmasMiniReviewButton.addEventListener("click", startChristmasMiniReview);
+  if (christmasMiniReviewButton) christmasMiniReviewButton.addEventListener("click", startChristmasBonusReview);
 
   const completeNextMissionButton = document.getElementById("completeNextMission");
   if (completeNextMissionButton) completeNextMissionButton.addEventListener("click", () => startOrOpenMission(nextMissionId, { randomizeQuestions: false, randomizeOptions: false, reviewMode: false }));

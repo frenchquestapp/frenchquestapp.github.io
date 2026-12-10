@@ -265,16 +265,45 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 18px;
+  width: 100%;
+  min-height: 118px;
+  padding: 16px 20px;
   border-color: rgba(160, 39, 56, 0.34);
   background: linear-gradient(120deg, #fff7e9 0%, #f3fbf7 58%, #fff2f0 100%);
   box-shadow: inset 4px 0 0 #2e8f5b, inset -4px 0 0 #8b2434;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
 }
 
-.christmas-banner p:last-child {
-  margin: 0;
-  color: #8b2434;
-  font-weight: 800;
+.christmas-banner:hover,
+.christmas-banner:focus-visible {
+  border-color: #8b2434;
+  outline: 3px solid rgba(215, 154, 43, 0.42);
+  outline-offset: 3px;
+}
+
+.christmas-banner-tree { font-size: 2.35rem; }
+.christmas-banner-copy { display: grid; flex: 1; gap: 2px; }
+.christmas-banner-copy .eyebrow { margin: 0; color: #8b2434; }
+.christmas-banner-copy strong { color: #176b43; font-size: 1.25rem; }
+.christmas-banner-copy small { color: var(--muted); font-weight: 700; }
+.christmas-banner-cta { color: #176b43; font-weight: 900; }
+
+.bonus-category-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 22px 0; }
+.bonus-category-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fffdf8; }
+.bonus-category-card.priority { border-top: 4px solid #8b2434; }
+.bonus-category-card.suggested { border-top: 4px solid #d79a2b; }
+.bonus-category-card.extension { border-top: 4px solid #2e8f5b; }
+.bonus-category-card h3, .bonus-category-card p { margin: 0; }
+.bonus-category-head, .bonus-category-stats { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.bonus-category-stats { color: var(--muted); font-size: 0.86rem; font-weight: 700; }
+.bonus-category-meta { color: var(--muted); font-weight: 700; }
+.bonus-recommendation { color: #176b43; font-weight: 900; }
+.category-complete { color: #176b43; font-weight: 850; }
+.bonus-category-card .route-go { margin-top: auto; }
+.bonus-review-philosophy { margin: 8px 0 0; color: #176b43; font-weight: 850; }
 }
 
 .christmas-route-stop {
@@ -498,13 +527,6 @@ h1 {
   font-weight: 700;
   line-height: 1.55;
   white-space: pre-line;
-}
-
-.feedback-explanation {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-weight: 650;
-  line-height: 1.55;
 }
 
 .review-line p {
@@ -768,8 +790,22 @@ h1 {
 
   .home-grid,
   .options,
-  .score-row {
+  .score-row,
+  .bonus-category-grid {
     grid-template-columns: 1fr;
+  }
+
+  .christmas-banner {
+    min-height: 0;
+    padding: 14px;
+  }
+
+  .christmas-banner-tree {
+    font-size: 1.8rem;
+  }
+
+  .christmas-banner-copy strong {
+    font-size: 1.1rem;
   }
 
   .skill-grid,
