@@ -488,6 +488,25 @@ h1 {
   white-space: pre-line;
 }
 
+.scenario-block {
+  margin: 20px 0 0;
+  padding: 14px 16px;
+  border-left: 4px solid #2e8f5b;
+  border-radius: 10px;
+  background: #f2faf5;
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.feedback-explanation {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-weight: 650;
+  line-height: 1.55;
+}
+
 .review-line p {
   white-space: pre-line;
 }

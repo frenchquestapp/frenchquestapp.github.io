@@ -1,29 +1,71 @@
 [
   {
     "id": "CHB001",
-    "mission": "christmas_challenge",
     "review_category": "CH-R1",
-    "question": "Development fixture: Which phrase is an appropriate Christmas greeting?",
-    "options": ["Joyeux Noël !", "Bonne route !", "Bon appétit !", "À lundi !"],
+    "level": "A1",
+    "scenario": "PETITE PROMO — Bougies de Noël : 10 $ chacune；Rabais de 2 $ à la caisse",
+    "question": "How much will one candle cost after the discount?",
+    "option_a": "8 $",
+    "option_b": "10 $",
+    "option_c": "12 $",
+    "option_d": "20 $",
     "answer": "A",
-    "status": "fixture"
+    "explanation": "原價是 10 $，結帳時折 2 $，所以最後是 8 $。",
+    "tested_vocabulary_pattern": "rabais = 折扣；à la caisse = 在結帳時；un rabais de + 金額 = ……金額的折扣",
+    "related_main_questions": "CH001, CH002",
+    "status": "final",
+    "mission": "christmas_challenge",
+    "options": [
+      "8 $",
+      "10 $",
+      "12 $",
+      "20 $"
+    ]
   },
   {
     "id": "CHB002",
-    "mission": "christmas_challenge",
     "review_category": "CH-R2",
-    "question": "Development fixture: « Le marché est fermé à cause de la neige. » Why is the market closed?",
-    "options": ["Because it is snowing.", "Because it is too late.", "Because it is Christmas Day.", "Because the market moved."],
-    "answer": "A",
-    "status": "fixture"
+    "level": "A1–A1+",
+    "scenario": "⛸️ PATINAGE EN FAMILLE — Dimanche 20 décembre；10 h à 12 h；Aréna du quartier",
+    "question": "Vous êtes libre dimanche à 11 h. Pouvez-vous participer ?",
+    "option_a": "Non, l’activité est le samedi.",
+    "option_b": "Non, elle commence à 12 h.",
+    "option_c": "Oui, 11 h est pendant l’activité.",
+    "option_d": "Oui, mais seulement après 12 h.",
+    "answer": "C",
+    "explanation": "活動時間是星期日 10 h 到 12 h，因此 11 h 在活動時間內。",
+    "tested_vocabulary_pattern": "patinage = 溜冰；être libre = 有空；de + 時間 + à + 時間 = 從……到……",
+    "related_main_questions": "CH003, CH004, CH005, CH006",
+    "status": "final",
+    "mission": "christmas_challenge",
+    "options": [
+      "Non, l’activité est le samedi.",
+      "Non, elle commence à 12 h.",
+      "Oui, 11 h est pendant l’activité.",
+      "Oui, mais seulement après 12 h."
+    ]
   },
   {
     "id": "CHB003",
-    "mission": "christmas_challenge",
     "review_category": "CH-R3",
-    "question": "Development fixture: Your host says « Apportez un dessert. » What should you bring?",
-    "options": ["A dessert", "A winter coat", "A store receipt", "A train ticket"],
-    "answer": "A",
-    "status": "fixture"
+    "level": "A1+–A2",
+    "scenario": "🎁 COLLECTE DE JOUETS — Apportez un jouet neuf et non emballé avant le 18 décembre. Nous n’acceptons pas les jouets usagés.",
+    "question": "Quel don respecte les consignes ?",
+    "option_a": "Un jouet usagé, non emballé, apporté le 16 décembre.",
+    "option_b": "Un jouet neuf, non emballé, apporté le 16 décembre.",
+    "option_c": "Un jouet neuf, emballé, apporté le 16 décembre.",
+    "option_d": "Un jouet neuf, non emballé, apporté le 20 décembre.",
+    "answer": "B",
+    "explanation": "必須同時符合三個條件：neuf、non emballé，而且要在 12 月 18 日以前送達。",
+    "tested_vocabulary_pattern": "neuf = 全新的；non emballé = 未包裝的；avant = 在……之前；apporter + 名詞 avant + 日期 = 在……之前帶來……",
+    "related_main_questions": "CH007, CH009, CH010",
+    "status": "final",
+    "mission": "christmas_challenge",
+    "options": [
+      "Un jouet usagé, non emballé, apporté le 16 décembre.",
+      "Un jouet neuf, non emballé, apporté le 16 décembre.",
+      "Un jouet neuf, emballé, apporté le 16 décembre.",
+      "Un jouet neuf, non emballé, apporté le 20 décembre."
+    ]
   }
 ]

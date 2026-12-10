@@ -1329,6 +1329,7 @@ function renderQuestion() {
         <div class="meter-fill" style="--value: ${progress}%"></div>
       </div>
 
+      ${question.scenario ? `<div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>` : ""}
       <p class="question-text">${formatFrenchNumberSpacing(question.question)}</p>
 
       <div class="options">
@@ -1419,6 +1420,7 @@ function renderFeedback() {
       </div>
 
       ${answer.isCorrect ? "" : `<p><strong>Correct answer:</strong> ${formatFrenchNumberSpacing(correctAnswer)}</p>`}
+      ${question.explanation ? `<p class="feedback-explanation">${formatFrenchNumberSpacing(escapeHtml(question.explanation))}</p>` : ""}
 
       <div class="options" aria-label="Answered options">
         ${question.options.map((option, index) => {
