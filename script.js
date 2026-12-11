@@ -67,9 +67,9 @@ const missionConfigs = {
         "CH-R3": "CHB003"
       },
       categories: [
-        { id: "CH-R1", name: "價格、數量與購物資訊", focus: "Prices, quantities and shopping information", questionIds: ["CH001", "CH002"], bonusId: "CHB001" },
-        { id: "CH-R2", name: "日期、時間與活動資訊", focus: "Dates, times and event information", questionIds: ["CH003", "CH004", "CH005", "CH006"], bonusId: "CHB002" },
-        { id: "CH-R3", name: "規則、條件與實務安排", focus: "Rules, conditions and practical arrangements", questionIds: ["CH007", "CH008", "CH009", "CH010"], bonusId: "CHB003" }
+        { id: "CH-R1", name: "購物與價格", focus: "Prices, quantities and shopping information", questionIds: ["CH001", "CH002"], bonusId: "CHB001" },
+        { id: "CH-R2", name: "日期與時間", focus: "Dates, times and event information", questionIds: ["CH003", "CH004", "CH005", "CH006"], bonusId: "CHB002" },
+        { id: "CH-R3", name: "規則與生活資訊", focus: "Rules, conditions and practical arrangements", questionIds: ["CH007", "CH008", "CH009", "CH010"], bonusId: "CHB003" }
       ]
     }
   }
@@ -1029,7 +1029,7 @@ function renderHome() {
     ${isChristmasVisible ? `
       <button class="panel christmas-banner" data-mission-launch="christmas_challenge" data-mission-action="${christmasCardCta.toLowerCase()}" type="button" aria-label="Christmas in Canada — ${christmasCardCta}">
         <span class="christmas-banner-tree" aria-hidden="true">🎄</span>
-        <span class="christmas-banner-copy"><span class="eyebrow">SEASONAL SPECIAL</span><strong>Christmas in Canada</strong><span>加拿大聖誕生活</span><small>A1–A2 · 10 題＋3 組加碼複習</small></span>
+        <span class="christmas-banner-copy"><span class="eyebrow">SEASONAL SPECIAL</span><strong>Christmas in Canada</strong><span>加拿大聖誕生活</span><small>A1–A2</small></span>
         <span class="christmas-banner-cta">${christmasCardCta}</span>
       </button>
     ` : ""}
@@ -1788,7 +1788,7 @@ function renderChristmasBonusReviewHome() {
     const completed = review.completedCategories[category.id];
     return `
       <article class="bonus-category-card ${performance.incorrect ? "priority" : performance.guessed ? "suggested" : "extension"}">
-        <div class="bonus-category-head"><span class="pill">${category.id}</span>${completed ? '<span class="category-complete">已完成</span>' : ""}</div>
+        <div class="bonus-category-head">${completed ? '<span class="category-complete">已完成</span>' : ""}</div>
         <h3>${category.name}</h3>
         <p>${category.focus}</p>
         <p class="bonus-category-meta">${category.questionIds.length} 題原題＋1 題加碼題</p>
@@ -1858,7 +1858,7 @@ function renderChristmasBonusReviewQuestion() {
   const question = active.questions[active.currentQuestion];
   app.innerHTML = `
     <section class="panel mission-card mini-review-card">
-      <div class="mission-head"><div><p class="eyebrow">Christmas Bonus Review · ${active.category.id}</p><h2>${active.category.name}</h2></div><span class="pill">Review ${active.currentQuestion + 1} / ${active.questions.length}</span></div>
+      <div class="mission-head"><div><p class="eyebrow">Christmas Bonus Review</p><h2>${active.category.name}</h2></div><span class="pill">Review ${active.currentQuestion + 1} / ${active.questions.length}</span></div>
       <div class="meter"><div class="meter-fill" style="--value: ${(active.currentQuestion / active.questions.length) * 100}%"></div></div>
       <div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>
       <p class="question-text">${formatFrenchNumberSpacing(escapeHtml(question.question))}</p>
@@ -1912,7 +1912,7 @@ function renderChristmasBonusReviewFeedback() {
   const correctIndex = getCorrectIndex(question);
   app.innerHTML = `
     <section class="panel mission-card mini-review-card">
-      <p class="eyebrow">Christmas Bonus Review · ${active.category.id}</p>
+      <p class="eyebrow">Christmas Bonus Review</p>
       <h2>${answer.isCorrect ? "Correct" : "Incorrect"}</h2>
       <div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>
       <div class="review-line"><p><strong>Question:</strong> ${formatFrenchNumberSpacing(escapeHtml(question.question))}</p><p><strong>Your answer:</strong> ${formatFrenchNumberSpacing(escapeHtml(question.options[answer.selectedIndex]))}</p>${answer.guessed ? "<p><strong>Marked:</strong> Guessed / Not sure</p>" : ""}</div>
@@ -1943,7 +1943,7 @@ function renderChristmasBonusReviewBonusQuestion() {
   const question = active.bonusQuestion;
   app.innerHTML = `
     <section class="panel mission-card mini-review-card">
-      <div class="mission-head"><div><p class="eyebrow">Christmas Bonus Review · ${active.category.id}</p><h2>加碼挑戰</h2></div><span class="pill">${question.id}</span></div>
+      <div class="mission-head"><div><p class="eyebrow">Christmas Bonus Review</p><h2>加碼挑戰</h2></div></div>
       <div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>
       <p class="question-text">${formatFrenchNumberSpacing(escapeHtml(question.question))}</p>
       <div class="options">${question.options.map((option, index) => `<button class="option ${active.bonusSelectedAnswer === index ? "selected" : ""}" data-category-bonus-option="${index}" type="button">${formatFrenchNumberSpacing(escapeHtml(option))}</button>`).join("")}</div>
@@ -1986,7 +1986,7 @@ function renderChristmasBonusReviewBonusFeedback() {
   const correctIndex = getCorrectIndex(question);
   app.innerHTML = `
     <section class="panel mission-card mini-review-card">
-      <p class="eyebrow">Christmas Bonus Review · ${active.category.id}</p>
+      <p class="eyebrow">Christmas Bonus Review</p>
       <h2>${active.bonusIsCorrect ? "Correct" : "Almost there"}</h2>
       <div class="scenario-block">${formatFrenchNumberSpacing(escapeHtml(question.scenario))}</div>
       <p class="question-text">${formatFrenchNumberSpacing(escapeHtml(question.question))}</p>
@@ -2196,7 +2196,7 @@ function renderComplete() {
         <div class="panel mini-review-card">
           <h3>🎁 聖誕加碼練習</h3>
           <p>根據你的答題結果，選擇你想加強的學習重點。</p>
-          <p class="mini-review-meta">約 2–3 分鐘 · 免費</p>
+          <p class="mini-review-meta">先做，找到不會的，再把它練會。</p>
           <button class="route-go" id="openChristmasMiniReview" type="button">開始聖誕加碼練習</button>
         </div>
       ` : ""}
