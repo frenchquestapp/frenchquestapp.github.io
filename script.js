@@ -1755,7 +1755,27 @@ function getChristmasBonusReviewStore() {
 function getCurrentChristmasBonusReviewRecord() {
   const store = getChristmasBonusReviewStore();
   const currentAttemptId = store.currentAttemptId || state.progress.lastMissionAttempt?.attemptId;
-  return currentAttemptId ? store.attempts[currentAttemptId] || null : null;
+  if (currentAttemptId && store.attempts[currentAttemptId]) return store.attempts[currentAttemptId];
+
+  // Earlier review builds kept only a score summary. Keep their completed users
+  // able to open the optional review without fabricating missing per-question data.
+  const legacyAttempt = state.progress.lastMissionAttempt;
+  if (missionId === "christmas_challenge" && legacyAttempt?.mission === missionConfig.title) {
+    const legacyId = legacyAttempt.attemptId || "legacy-christmas-attempt";
+    const record = {
+      attemptId: legacyId,
+      originalAnswers: [],
+      completedCategories: {},
+      legacySummary: true,
+      completedAt: legacyAttempt.completedAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    store.attempts[legacyId] = record;
+    store.currentAttemptId = legacyId;
+    saveProgress();
+    return record;
+  }
+  return null;
 }
 
 function snapshotChristmasAnswers(answers) {
@@ -1792,11 +1812,21 @@ function persistChristmasCategoryResult(categoryId, result) {
 
 function hasChristmasBonusReviewRecord() {
   const record = getCurrentChristmasBonusReviewRecord();
-  return Boolean(record && Array.isArray(record.originalAnswers) && record.originalAnswers.length);
+  return Boolean(record && Array.isArray(record.originalAnswers));
 }
 
 function getChristmasCategoryPerformance(category) {
   const record = getCurrentChristmasBonusReviewRecord();
+  if (record?.legacySummary) {
+    return {
+      total: category.questionIds.length,
+      correct: null,
+      incorrect: null,
+      guessed: null,
+      recommendation: "延伸練習",
+      historyUnavailable: true
+    };
+  }
   const sourceAnswers = record?.originalAnswers || state.answers;
   const answersById = new Map(sourceAnswers.map((answer) => [answer.questionId, answer]));
   const answers = category.questionIds.map((id) => answersById.get(id)).filter(Boolean);
@@ -1854,7 +1884,7 @@ function renderChristmasBonusReviewHome() {
         <h3>${category.name}</h3>
         <p>${category.focus}</p>
         <p class="bonus-category-meta">${category.questionIds.length} 題原題＋1 題加碼題</p>
-        <div class="bonus-category-stats"><span>本次主挑戰答對 ${performance.correct}/${performance.total}</span><span>本次主挑戰答錯 ${performance.incorrect}</span><span>本次主挑戰猜測 ${performance.guessed}</span></div>
+        <div class="bonus-category-stats">${performance.historyUnavailable ? "<span>過往逐題結果未儲存；可進行延伸練習。</span>" : `<span>本次主挑戰答對 ${performance.correct}/${performance.total}</span><span>本次主挑戰答錯 ${performance.incorrect}</span><span>本次主挑戰猜測 ${performance.guessed}</span>`}</div>
         <p class="bonus-recommendation">${performance.recommendation}</p>
         <button class="route-go" data-bonus-category="${category.id}" type="button">開始複習</button>
       </article>
@@ -1885,7 +1915,7 @@ function startChristmasCategoryReview(categoryId) {
   if (!review || !category) return;
   const record = getCurrentChristmasBonusReviewRecord();
   const answersById = new Map((record?.originalAnswers || []).map((answer) => [answer.questionId, answer]));
-  const orderedIds = [
+  const orderedIds = record?.legacySummary ? category.questionIds : [
     ...category.questionIds.filter((id) => !answersById.get(id)?.isCorrect),
     ...category.questionIds.filter((id) => answersById.get(id)?.isCorrect && answersById.get(id)?.guessed),
     ...category.questionIds.filter((id) => answersById.get(id)?.isCorrect && !answersById.get(id)?.guessed)
