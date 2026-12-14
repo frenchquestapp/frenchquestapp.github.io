@@ -2114,7 +2114,7 @@ function renderChristmasBonusReviewResult() {
       <p class="eyebrow">Christmas Bonus Review</p>
       <h2>${active.category.name}｜複習完成</h2>
       <div class="score-row">
-        <div class="stat-card"><span class="stat-label">原本答題</span><strong>${active.originalPerformance.correct}/${active.originalPerformance.total}</strong></div>
+        <div class="stat-card"><span class="stat-label">原本答題</span><strong>${active.originalPerformance.historyUnavailable ? "未儲存" : `${active.originalPerformance.correct}/${active.originalPerformance.total}`}</strong></div>
         <div class="stat-card"><span class="stat-label">重新練習</span><strong>${result.reviewScore}/${result.total}</strong></div>
         <div class="stat-card"><span class="stat-label">加碼挑戰</span><strong>${result.bonusCorrect ? "答對" : "答錯"}</strong></div>
       </div>
