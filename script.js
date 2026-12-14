@@ -132,6 +132,7 @@ const defaultProgress = {
   wrongQuestionIds: [],
   guessedQuestionIds: [],
   activeSession: null,
+  christmasBonusReview: null,
   skillXp: {
     vocabulary: 0,
     reading: 0,
@@ -243,7 +244,8 @@ function loadProgress() {
       wrongQuestionIds: parsed.wrongQuestionIds || [],
       guessedQuestionIds: parsed.guessedQuestionIds || [],
       completedMissions: parsed.completedMissions || [],
-      activeSession: parsed.activeSession || null
+      activeSession: parsed.activeSession || null,
+      christmasBonusReview: parsed.christmasBonusReview || null
     };
 
     if (!progress.lastMissionAttempt && parsed.lastAttempt?.mission !== "Coffee Shop Review") {
@@ -994,8 +996,9 @@ function renderStagingNotice() {
 function renderHome() {
   const lastMissionAttempt = getValidAttempt(state.progress.lastMissionAttempt);
   const lastReviewAttempt = getValidAttempt(state.progress.lastReviewAttempt);
-  const skillTiles = getSkillPerformanceTiles(lastMissionAttempt?.skillPerformance);
+  const skillTiles = missionId === "christmas_challenge" ? [] : getSkillPerformanceTiles(lastMissionAttempt?.skillPerformance);
   const reviewCount = getReviewQuestions().length;
+  const hasChristmasBonusReview = missionId === "christmas_challenge" && hasChristmasBonusReviewRecord();
   const isGroceryPlayable = isMissionPublic("grocery_store");
   const isBankingVisible = isMissionVisibleOnHome("banking");
   const isRentingPlayable = isMissionPublic("renting_apartment");
@@ -1112,8 +1115,9 @@ function renderHome() {
           ` : ""}
         </div>
 
-        ${reviewCount ? `<div class="mission-secondary-actions">
-          <button class="secondary-btn" id="reviewMission">複習 ${reviewCount} 題待加強</button>
+        ${(reviewCount || hasChristmasBonusReview) ? `<div class="mission-secondary-actions">
+          ${reviewCount ? `<button class="secondary-btn" id="reviewMission">複習累積 Weak Spots：${reviewCount} 題</button>` : ""}
+          ${hasChristmasBonusReview ? `<button class="secondary-btn" id="openChristmasBonusReviewFromHome">🎁 聖誕加碼練習</button>` : ""}
         </div>` : ""}
       </div>
 
@@ -1217,6 +1221,9 @@ function renderHome() {
 
     const reviewButton = document.getElementById("reviewMission");
     if (reviewButton) reviewButton.addEventListener("click", startReviewMode);
+
+    const christmasBonusReviewButton = document.getElementById("openChristmasBonusReviewFromHome");
+    if (christmasBonusReviewButton) christmasBonusReviewButton.addEventListener("click", startChristmasBonusReview);
 
     document.getElementById("openMyVocabulary").addEventListener("click", () => {
       trackAnalyticsEvent("my_vocabulary_opened");
@@ -1737,8 +1744,61 @@ function getChristmasBonusReviewCategories() {
   return missionConfig.miniReview?.categories || [];
 }
 
+function getChristmasBonusReviewStore() {
+  const stored = state.progress.christmasBonusReview;
+  if (!stored || typeof stored !== "object" || !stored.attempts || typeof stored.attempts !== "object") {
+    state.progress.christmasBonusReview = { version: 1, currentAttemptId: "", attempts: {} };
+  }
+  return state.progress.christmasBonusReview;
+}
+
+function getCurrentChristmasBonusReviewRecord() {
+  const store = getChristmasBonusReviewStore();
+  const currentAttemptId = store.currentAttemptId || state.progress.lastMissionAttempt?.attemptId;
+  return currentAttemptId ? store.attempts[currentAttemptId] || null : null;
+}
+
+function snapshotChristmasAnswers(answers) {
+  return answers.map((answer) => ({
+    questionId: answer.questionId,
+    isCorrect: Boolean(answer.isCorrect),
+    guessed: Boolean(answer.guessed),
+    selectedIndex: typeof answer.selectedIndex === "number" ? answer.selectedIndex : null,
+    correctIndex: typeof answer.correctIndex === "number" ? answer.correctIndex : null
+  }));
+}
+
+function persistChristmasMainAttempt(attemptId, answers) {
+  if (missionId !== "christmas_challenge" || !attemptId) return;
+  const store = getChristmasBonusReviewStore();
+  store.attempts[attemptId] = {
+    attemptId,
+    originalAnswers: snapshotChristmasAnswers(answers),
+    completedCategories: {},
+    completedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  store.currentAttemptId = attemptId;
+}
+
+function persistChristmasCategoryResult(categoryId, result) {
+  const record = getCurrentChristmasBonusReviewRecord();
+  if (!record) return;
+  record.completedCategories = record.completedCategories || {};
+  record.completedCategories[categoryId] = result;
+  record.updatedAt = new Date().toISOString();
+  saveProgress();
+}
+
+function hasChristmasBonusReviewRecord() {
+  const record = getCurrentChristmasBonusReviewRecord();
+  return Boolean(record && Array.isArray(record.originalAnswers) && record.originalAnswers.length);
+}
+
 function getChristmasCategoryPerformance(category) {
-  const answersById = new Map(state.answers.map((answer) => [answer.questionId, answer]));
+  const record = getCurrentChristmasBonusReviewRecord();
+  const sourceAnswers = record?.originalAnswers || state.answers;
+  const answersById = new Map(sourceAnswers.map((answer) => [answer.questionId, answer]));
   const answers = category.questionIds.map((id) => answersById.get(id)).filter(Boolean);
   const incorrect = answers.filter((answer) => !answer.isCorrect);
   const guessed = answers.filter((answer) => answer.isCorrect && answer.guessed);
@@ -1753,6 +1813,8 @@ function getChristmasCategoryPerformance(category) {
 
 async function startChristmasBonusReview() {
   const bonusDataPath = runtimeConfig.bonusDataPaths?.[missionId] || missionConfig.miniReview?.bonusDataPath;
+  const record = getCurrentChristmasBonusReviewRecord();
+  if (!record) return;
   try {
     const response = await fetch(bonusDataPath);
     if (!response.ok) throw new Error("Bonus question request failed.");
@@ -1763,7 +1825,7 @@ async function startChristmasBonusReview() {
       return bonus && bonus.review_category === category.id && category.questionIds.every((id) => questions.some((question) => question.id === id));
     });
     if (!valid) throw new Error("Christmas review mapping is invalid.");
-    state.bonusReview = { bonusQuestions, completedCategories: {}, active: null };
+    state.bonusReview = { bonusQuestions, completedCategories: record.completedCategories || {}, active: null };
     trackAnalyticsEvent("mini_review_opened", {
       attemptId: state.progress.lastMissionAttempt?.attemptId || "",
       missionId,
@@ -1792,7 +1854,7 @@ function renderChristmasBonusReviewHome() {
         <h3>${category.name}</h3>
         <p>${category.focus}</p>
         <p class="bonus-category-meta">${category.questionIds.length} 題原題＋1 題加碼題</p>
-        <div class="bonus-category-stats"><span>原本答對 ${performance.correct}/${performance.total}</span><span>答錯 ${performance.incorrect}</span><span>猜測 ${performance.guessed}</span></div>
+        <div class="bonus-category-stats"><span>本次主挑戰答對 ${performance.correct}/${performance.total}</span><span>本次主挑戰答錯 ${performance.incorrect}</span><span>本次主挑戰猜測 ${performance.guessed}</span></div>
         <p class="bonus-recommendation">${performance.recommendation}</p>
         <button class="route-go" data-bonus-category="${category.id}" type="button">開始複習</button>
       </article>
@@ -1821,7 +1883,8 @@ function startChristmasCategoryReview(categoryId) {
   const review = state.bonusReview;
   const category = getChristmasBonusReviewCategories().find((item) => item.id === categoryId);
   if (!review || !category) return;
-  const answersById = new Map(state.answers.map((answer) => [answer.questionId, answer]));
+  const record = getCurrentChristmasBonusReviewRecord();
+  const answersById = new Map((record?.originalAnswers || []).map((answer) => [answer.questionId, answer]));
   const orderedIds = [
     ...category.questionIds.filter((id) => !answersById.get(id)?.isCorrect),
     ...category.questionIds.filter((id) => answersById.get(id)?.isCorrect && answersById.get(id)?.guessed),
@@ -1998,11 +2061,14 @@ function renderChristmasBonusReviewBonusFeedback() {
     </section>
   `;
   document.getElementById("showBonusReviewResult").addEventListener("click", () => {
-    state.bonusReview.completedCategories[active.category.id] = {
+    const result = {
       reviewScore: active.answers.filter((answer) => answer.isCorrect).length,
       total: active.questions.length,
-      bonusCorrect: active.bonusIsCorrect
+      bonusCorrect: active.bonusIsCorrect,
+      completedAt: new Date().toISOString()
     };
+    state.bonusReview.completedCategories[active.category.id] = result;
+    persistChristmasCategoryResult(active.category.id, result);
     state.screen = "bonus-review-result";
     render();
   });
@@ -2020,7 +2086,7 @@ function renderChristmasBonusReviewResult() {
       <div class="score-row">
         <div class="stat-card"><span class="stat-label">原本答題</span><strong>${active.originalPerformance.correct}/${active.originalPerformance.total}</strong></div>
         <div class="stat-card"><span class="stat-label">重新練習</span><strong>${result.reviewScore}/${result.total}</strong></div>
-        <div class="stat-card"><span class="stat-label">加碼挑戰</span><strong>${result.bonusCorrect ? "答對" : "完成"}</strong></div>
+        <div class="stat-card"><span class="stat-label">加碼挑戰</span><strong>${result.bonusCorrect ? "答對" : "答錯"}</strong></div>
       </div>
       <p class="next-step">完成這一組後，你可以選擇另一個學習重點，或回到聖誕挑戰完成頁。</p>
       <div class="actions"><button class="primary-btn" id="backToBonusReviewCategories" type="button">選擇另一個學習重點</button><button class="secondary-btn" id="leaveChristmasBonusReview" type="button">回到完成頁</button></div>
@@ -2115,6 +2181,7 @@ function finishMission() {
     });
     state.progress.lastMissionAttempt = attemptSummary;
     state.progress.lastAttempt = attemptSummary;
+    persistChristmasMainAttempt(attemptId, state.answers);
     clearActiveSession();
   }
 
@@ -2130,7 +2197,9 @@ function renderComplete() {
   const guessedCount = getGuessedAnswers().length;
   const totalTimeMs = getTotalAnswerTimeMs();
   const averageTimeMs = activeQuestions.length ? totalTimeMs / activeQuestions.length : 0;
-  const skillTiles = getSkillPerformanceTiles(calculateSkillPerformance(state.answers), completeSkillPerformanceLabels);
+  const skillTiles = missionId === "christmas_challenge"
+    ? []
+    : getSkillPerformanceTiles(calculateSkillPerformance(state.answers), completeSkillPerformanceLabels);
   const reviewCount = getReviewQuestions().length;
   const nextMissionId = missionConfig.nextMissionId;
   const canStartNextMission = Boolean(nextMissionId && missionConfigs[nextMissionId] && isMissionVisibleOnHome(nextMissionId));
@@ -2145,7 +2214,7 @@ function renderComplete() {
     : "下一步：複習答錯與不確定的題目，強化你的 TEF 情境理解。";
   const showCompletionCtas = !isReviewEnvironment && missionId !== "banking" && missionConfig.showLegacyCompletionCtas !== false;
   const showNextMissionCta = !isReviewEnvironment && canStartNextMission;
-  const canStartChristmasMiniReview = !state.reviewMode && missionId === "christmas_challenge" && Boolean(missionConfig.miniReview);
+  const canStartChristmasMiniReview = missionId === "christmas_challenge" && Boolean(missionConfig.miniReview) && hasChristmasBonusReviewRecord();
 
   app.innerHTML = `
     <section class="panel complete-card ${missionConfig.seasonal ? "christmas-complete-card" : ""}">
@@ -2181,14 +2250,14 @@ function renderComplete() {
         </div>
       </div>
 
-      <div class="report-grid">
+      ${skillTiles.length ? `<div class="report-grid">
         ${skillTiles.map((tile) => `
           <div class="report-tile">
             <span>${tile.label}</span>
             <strong>${tile.value}</strong>
           </div>
         `).join("")}
-      </div>
+      </div>` : missionId === "christmas_challenge" ? `<p class="next-step">本次總分已完整涵蓋全部 ${activeQuestions.length} 題；此挑戰不顯示不相容的舊版技能分類。</p>` : ""}
 
       <p class="next-step">${nextStepText}</p>
 

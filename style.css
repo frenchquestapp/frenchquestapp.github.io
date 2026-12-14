@@ -877,4 +877,16 @@ h1 {
   .secondary-btn {
     width: 100%;
   }
+
+  /* Keep answer choices in normal document flow on narrow handsets. */
+  .mission-card .actions,
+  .mini-review-card .actions {
+    position: static;
+    clear: both;
+  }
+
+  .option {
+    min-height: 56px;
+    overflow-wrap: anywhere;
+  }
 }
