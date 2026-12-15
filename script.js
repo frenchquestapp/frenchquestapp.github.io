@@ -89,6 +89,7 @@ const directlyAccessibleMissionIds = [...new Set([...publicMissionIds, ...earlyA
 const requestedMissionId = runtimeParams.get("mission");
 const shouldAutoStartMission = runtimeParams.get("start") === "1";
 const shouldRetakeMission = runtimeParams.get("retake") === "1";
+const shouldOpenChristmasBonusReview = runtimeParams.get("bonus_review") === "1";
 const earlyAccessEligibilityStorageKey = "frenchQuestEarlyAccessMissionIdsV1";
 const requestedMissionIsEarlyAccess = earlyAccessMissionIds.includes(requestedMissionId);
 if (requestedMissionIsEarlyAccess && shouldAutoStartMission) rememberEarlyAccessMission(requestedMissionId);
@@ -108,7 +109,7 @@ const visitorIdStorageKey = "frenchQuestVisitorIdV1";
 const savedVocabularyStorageKey = "frenchQuestSavedVocabularyV1";
 const xpPerCorrect = 10;
 const waitlistUrl = "https://forms.gle/cgmTvvnV7hXWH4gQ8";
-const feedbackUrl = "#";
+const feedbackUrl = "https://forms.gle/qqwyvQ2wFDUZEk8bA";
 const skillPerformanceLabels = {
   vocabulary: "Vocabulary",
   situation: "Situation",
@@ -451,11 +452,12 @@ function trackPageViewOnce() {
   });
 }
 
-function removeStartParamFromUrl() {
-  if (!runtimeParams.has("start") && !runtimeParams.has("retake")) return;
+function removeMissionActionParamsFromUrl() {
+  if (!runtimeParams.has("start") && !runtimeParams.has("retake") && !runtimeParams.has("bonus_review")) return;
   const params = new URLSearchParams(window.location.search);
   params.delete("start");
   params.delete("retake");
+  params.delete("bonus_review");
   const query = params.toString();
   const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
   window.history.replaceState({}, "", nextUrl);
@@ -653,9 +655,16 @@ async function loadMissionData() {
     questions = data;
     state.missionLoaded = true;
     state.readiness = state.progress.readiness || 0;
+    if (shouldOpenChristmasBonusReview && missionId === "christmas_challenge" && hasChristmasBonusReviewRecord()) {
+      removeMissionActionParamsFromUrl();
+      trackPageViewOnce();
+      startChristmasBonusReview();
+      return;
+    }
+
     const restored = shouldRetakeMission ? false : restoreActiveSession();
 
-    if (shouldAutoStartMission || shouldRetakeMission) removeStartParamFromUrl();
+    if (shouldAutoStartMission || shouldRetakeMission) removeMissionActionParamsFromUrl();
 
     if (!restored && shouldAutoStartMission && isMissionDirectlyAccessible(missionId)) {
       trackPageViewOnce();
@@ -901,6 +910,20 @@ function getMissionCardProgress(targetMissionId) {
   }
 }
 
+function hasCompletedChristmasBonusReview(progress) {
+  const store = progress?.christmasBonusReview;
+  if (store?.attempts && typeof store.attempts === "object") {
+    const attemptId = store.currentAttemptId || progress.lastMissionAttempt?.attemptId;
+    const record = attemptId ? store.attempts[attemptId] : null;
+    if (record && Array.isArray(record.originalAnswers)) return true;
+  }
+  return progress?.lastMissionAttempt?.mission === missionConfigs.christmas_challenge.title;
+}
+
+function openChristmasBonusReviewFromHome() {
+  window.location.href = getMissionUrl("christmas_challenge", { bonusReview: true });
+}
+
 function getMissionCardCta(targetMissionId) {
   if (!isMissionVisibleOnHome(targetMissionId)) return null;
 
@@ -947,6 +970,8 @@ function getMissionUrl(targetMissionId, options = {}) {
   if (!options.start) params.delete("start");
   if (options.retake) params.set("retake", "1");
   if (!options.retake) params.delete("retake");
+  if (options.bonusReview) params.set("bonus_review", "1");
+  if (!options.bonusReview) params.delete("bonus_review");
   if (isReviewEnvironment && !params.get("environment")) params.set("environment", runtimeEnvironment);
   return `${window.location.pathname}?${params.toString()}`;
 }
@@ -998,7 +1023,7 @@ function renderHome() {
   const lastReviewAttempt = getValidAttempt(state.progress.lastReviewAttempt);
   const skillTiles = missionId === "christmas_challenge" ? [] : getSkillPerformanceTiles(lastMissionAttempt?.skillPerformance);
   const reviewCount = getReviewQuestions().length;
-  const hasChristmasBonusReview = missionId === "christmas_challenge" && hasChristmasBonusReviewRecord();
+  const hasChristmasBonusReview = hasCompletedChristmasBonusReview(getMissionCardProgress("christmas_challenge"));
   const isGroceryPlayable = isMissionPublic("grocery_store");
   const isBankingVisible = isMissionVisibleOnHome("banking");
   const isRentingPlayable = isMissionPublic("renting_apartment");
@@ -1016,7 +1041,7 @@ function renderHome() {
       <h2>Practice French for TEF Canada through real-life <span class="keep-together">Canadian scenarios.</span></h2>
       <p class="launch-copy">為中文使用者設計的 TEF Canada 法文情境練習工具。</p>
       <p class="launch-copy">從零開始的 TEF Canada 情境入門；更高程度內容陸續推出。</p>
-      <p class="launch-copy">French Quest helps TEF Canada learners practice everyday French for real situations: ordering coffee, shopping for groceries, and visiting a bank.</p>
+      <p class="launch-copy">French Quest helps TEF Canada learners practise everyday French for real situations: coffee, groceries, banking, renting an apartment, and seasonal life in Canada.</p>
       <div class="launch-points">
         <span>Original TEF-style questions</span>
         <span>Wrong-answer review</span>
@@ -1130,9 +1155,9 @@ function renderHome() {
           <button class="route-go vocabulary-cta" id="openMyVocabulary" type="button">My Vocabulary</button>
         </div>
         <div class="stat-card">
-          <span class="stat-label">Total XP</span>
+          <span class="stat-label">Mission XP</span>
           <strong>${state.progress.totalXp || 0}</strong>
-          <p class="next-step">Accumulated practice reward.</p>
+          <p class="next-step">XP earned in this mission.</p>
         </div>
         ${skillTiles.length ? `
           <p class="next-step">Skill performance from your latest full mission.</p>
@@ -1154,7 +1179,7 @@ function renderHome() {
             <p class="next-step">${currentMissionLabel} · ${formatDateTime(lastMissionAttempt.completedAt)} · Wrong: ${lastMissionAttempt.wrongCount} · Guessed: ${lastMissionAttempt.guessedCount} · Time: ${formatDuration(lastMissionAttempt.totalTimeMs)}</p>
           </div>
         ` : `
-          <p class="next-step">Start your first mission to build your TEF profile.</p>
+          <p class="next-step">Complete this mission to see its performance summary.</p>
         `}
         ${lastReviewAttempt ? `
           <div class="stat-card">
@@ -1184,8 +1209,8 @@ function renderHome() {
       <div class="panel info-panel">
         <p class="eyebrow">Mission Updates</p>
         <h2>More missions are on the way.</h2>
-        <p>Coffee Shop, Grocery Store, and Banking are now available free. Join the update list to hear when new TEF practice missions are added.</p>
-        <p>目前 Coffee Shop、Grocery Store 與 Banking 開放免費體驗；更多任務將陸續推出。</p>
+        <p>Coffee Shop, Grocery Store, Banking, Renting an Apartment, and the Christmas Challenge are available free. Join the update list to hear when new TEF practice missions are added.</p>
+        <p>目前 Coffee Shop、Grocery Store、Banking、Renting an Apartment 與 Christmas Challenge 開放免費練習；更多任務將陸續推出。</p>
         <p>本站會記錄不含姓名或 Email 的使用統計，用來改善內容與使用體驗。</p>
         <p>Your email will only be used for French Quest updates. 有任何問題，歡迎來信 <a href="mailto:bonjour.frenchquest@gmail.com">bonjour.frenchquest@gmail.com</a>。</p>
         <div class="actions">
@@ -1223,7 +1248,7 @@ function renderHome() {
     if (reviewButton) reviewButton.addEventListener("click", startReviewMode);
 
     const christmasBonusReviewButton = document.getElementById("openChristmasBonusReviewFromHome");
-    if (christmasBonusReviewButton) christmasBonusReviewButton.addEventListener("click", startChristmasBonusReview);
+    if (christmasBonusReviewButton) christmasBonusReviewButton.addEventListener("click", openChristmasBonusReviewFromHome);
 
     document.getElementById("openMyVocabulary").addEventListener("click", () => {
       trackAnalyticsEvent("my_vocabulary_opened");
@@ -1869,11 +1894,17 @@ async function startChristmasBonusReview() {
   }
 }
 
+function returnToChristmasCompletedAttempt() {
+  state.reviewMode = false;
+  state.missionMode = "normal";
+  state.screen = "complete";
+  render();
+}
+
 function renderChristmasBonusReviewHome() {
   const review = state.bonusReview;
   if (!review) {
-    state.screen = "complete";
-    return render();
+    return returnToChristmasCompletedAttempt();
   }
   const cards = getChristmasBonusReviewCategories().map((category) => {
     const performance = getChristmasCategoryPerformance(category);
@@ -1902,8 +1933,7 @@ function renderChristmasBonusReviewHome() {
   `;
   document.querySelectorAll("[data-bonus-category]").forEach((button) => button.addEventListener("click", () => startChristmasCategoryReview(button.dataset.bonusCategory)));
   document.getElementById("exitChristmasBonusReview").addEventListener("click", () => {
-    state.screen = "complete";
-    render();
+    returnToChristmasCompletedAttempt();
   });
 }
 
@@ -2128,8 +2158,7 @@ function renderChristmasBonusReviewResult() {
     render();
   });
   document.getElementById("leaveChristmasBonusReview").addEventListener("click", () => {
-    state.screen = "complete";
-    render();
+    returnToChristmasCompletedAttempt();
   });
 }
 
@@ -2222,11 +2251,16 @@ function finishMission() {
 
 function renderComplete() {
   const activeQuestions = getActiveQuestions();
-  const score = getScore();
-  const wrongCount = getWrongAnswers().length;
-  const guessedCount = getGuessedAnswers().length;
-  const totalTimeMs = getTotalAnswerTimeMs();
-  const averageTimeMs = activeQuestions.length ? totalTimeMs / activeQuestions.length : 0;
+  const completedChristmasAttempt = missionId === "christmas_challenge" && !state.reviewMode
+    ? getValidAttempt(state.progress.lastMissionAttempt)
+    : null;
+  const score = completedChristmasAttempt ? completedChristmasAttempt.score : getScore();
+  const totalQuestions = completedChristmasAttempt ? completedChristmasAttempt.total : activeQuestions.length;
+  const wrongCount = completedChristmasAttempt ? completedChristmasAttempt.wrongCount : getWrongAnswers().length;
+  const guessedCount = completedChristmasAttempt ? completedChristmasAttempt.guessedCount : getGuessedAnswers().length;
+  const totalTimeMs = completedChristmasAttempt ? completedChristmasAttempt.totalTimeMs : getTotalAnswerTimeMs();
+  const averageTimeMs = completedChristmasAttempt ? completedChristmasAttempt.averageTimeMs : (activeQuestions.length ? totalTimeMs / activeQuestions.length : 0);
+  const completionXp = completedChristmasAttempt ? completedChristmasAttempt.xp : state.xp;
   const skillTiles = missionId === "christmas_challenge"
     ? []
     : getSkillPerformanceTiles(calculateSkillPerformance(state.answers), completeSkillPerformanceLabels);
@@ -2256,11 +2290,11 @@ function renderComplete() {
       <div class="score-row">
         <div class="stat-card">
           <span class="stat-label">本次得分</span>
-          <strong>${score} / ${activeQuestions.length}</strong>
+          <strong>${score} / ${totalQuestions}</strong>
         </div>
         <div class="stat-card">
           <span class="stat-label">獲得 XP</span>
-          <strong>${state.xp}</strong>
+          <strong>${completionXp}</strong>
         </div>
         <div class="stat-card">
           <span class="stat-label">答錯題目</span>
@@ -2287,7 +2321,7 @@ function renderComplete() {
             <strong>${tile.value}</strong>
           </div>
         `).join("")}
-      </div>` : missionId === "christmas_challenge" ? `<p class="next-step">本次總分已完整涵蓋全部 ${activeQuestions.length} 題；此挑戰不顯示不相容的舊版技能分類。</p>` : ""}
+      </div>` : ""}
 
       <p class="next-step">${nextStepText}</p>
 
@@ -2304,7 +2338,7 @@ function renderComplete() {
         <div class="panel info-panel early-access-card">
           <p class="eyebrow">搶先體驗</p>
           <h2>想解鎖更多生活情境任務嗎？</h2>
-          <p>Grocery Store 已經上線。加入搶先體驗名單，在 Banking 與其他 TEF-style 任務推出時第一時間收到通知。</p>
+          <p>目前所有已發布任務均可免費練習。加入通知名單，在新的 TEF-style 任務推出時第一時間收到通知。</p>
           <p>你的 Email 只會用於 French Quest 的產品更新與新任務通知。</p>
           <div class="actions">
             <button class="primary-btn" data-action="waitlist" data-attempt-scope="last-mission">加入搶先體驗名單</button>
